@@ -1,0 +1,8 @@
+QUESTION
+{question}
+
+RETRIEVED PROPERTY-DOCUMENT EVIDENCE
+{context}
+
+ANSWER REQUEST
+Answer concisely using only the evidence above. Identify the evidence labels that support the answer.

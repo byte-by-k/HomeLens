@@ -1,0 +1,8 @@
+USER QUESTION
+{question}
+
+PROPERTY REFERENCE
+{property_reference}
+
+PLANNING REQUEST
+Create focused semantic-search queries for retrieving evidence that could answer the user question. Include the property reference where it improves specificity.

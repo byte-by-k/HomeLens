@@ -21,8 +21,8 @@ The project now includes the originally deferred API enhancement because it grea
 reduces manual entry. RentCast retrieves public property records and any matching
 sale listing from a full US address. Returned values remain editable and must be
 reviewed. The optional listing URL is still reference text only and is never opened
-or scraped. This project has no agents, RAG, database, Zillow integration, or web
-scraping.
+or scraped. The Week 2 extension adds document-grounded RAG with Pinecone and a
+small LangGraph workflow; it still has no Zillow integration or web scraping.
 
 ## Features
 
@@ -37,6 +37,9 @@ scraping.
 - Explicit assumptions and responsible-AI disclaimer
 - Session-state preservation across Streamlit reruns
 - Friendly handling of missing credentials and common OpenAI errors
+- Multiple-PDF ingestion with filename and page metadata
+- Pinecone retrieval, confidence gating, grounded answers, and citations
+- Safe refusal when uploaded documents do not support an answer
 
 ## Application workflow
 
@@ -67,6 +70,9 @@ home_analysis_chain.py Prompt, ChatOpenAI configuration, and LCEL chain
 prompts/                External system and human prompt templates
 models.py              Pydantic output contract
 tests/                 Unit tests with no live model requests
+rag/                   Ingestion, Pinecone retrieval, and LangGraph workflow
+ui/                    Property Knowledge Assistant presentation module
+evaluation/            Question set and deterministic evaluation runner
 ```
 
 The UI assembles plain Python dictionaries. Validation rejects incomplete or
@@ -224,6 +230,17 @@ Do not upload a local `.env` file to Replit or paste a key into source code.
 | `OPENAI_API_KEY` | Yes | Authenticates model requests |
 | `OPENAI_MODEL` | No | Model name; defaults to `gpt-4.1-mini` |
 | `RENTCAST_API_KEY` | Yes for lookup | Retrieves property and sale-listing data by address |
+| `LLM_MODEL` | No | RAG answer model; defaults to `gpt-4.1-mini` |
+| `EMBEDDING_MODEL` | No | Defaults to `text-embedding-3-small` |
+| `OPENAI_BASE_URL` | No | Optional OpenAI-compatible provider URL |
+| `PINECONE_API_KEY` | Yes for RAG | Authenticates Pinecone requests |
+| `PINECONE_INDEX_NAME` | Yes for RAG | Existing Pinecone index name |
+| `PINECONE_INDEX_DIMENSION` | No | Must match the index; default `1536` |
+| `PINECONE_NAMESPACE_PREFIX` | No | Prefix for property namespaces |
+| `RAG_CHUNK_SIZE` | No | Token-equivalent chunk size; default `850` |
+| `RAG_CHUNK_OVERLAP` | No | Chunk overlap; default `125` |
+| `RAG_TOP_K` | No | Retrieved chunks per question; default `5` |
+| `RAG_CONFIDENCE_THRESHOLD` | No | Minimum best similarity; default `0.55` |
 
 The selected model must support structured output through `ChatOpenAI`.
 
@@ -240,7 +257,7 @@ Run automated checks with:
 
 ```bash
 uv run --locked pytest
-uv run --locked python -m compileall app.py home_analysis_chain.py models.py validation.py tests
+uv run --locked python -m compileall app.py home_analysis_chain.py models.py validation.py rag ui evaluation tests
 ```
 
 ## Sample demonstration
@@ -280,8 +297,8 @@ analysis requires a valid OpenAI key, API access, and model access.
 - Only one property is analyzed at a time.
 - The score is an AI judgment, not an appraisal or deterministic financial model.
 - Model output may vary between requests despite the low temperature.
-- No listing documents, images, inspection records, comparable sales, or live data
-  are analyzed.
+- Uploaded PDFs are analyzed only in the separate Property Knowledge Assistant;
+  images, comparable sales, and unprovided live data are not analyzed.
 - A valid OpenAI credential and network connection are required for analysis.
 - Mortgage results are educational estimates and exclude lender-specific fees,
   utilities, and costs not entered by the user.
@@ -289,11 +306,130 @@ analysis requires a valid OpenAI key, API access, and model access.
 ## Future roadmap
 
 - **Week 1:** Analyze one manually entered property using LangChain
-- **Week 2:** Retrieve property details through a documented property-data API
-- **Week 3:** Add property documents and RAG
+- **Week 2:** Add property documents, Pinecone retrieval, citations, and safe refusal
+- **Week 3:** Improve retrieval with OCR, reranking, and richer document support
 - **Week 4:** Add specialized agents and compare two or three properties
 - **Week 5:** Add evaluations, scoring consistency, and guardrails
 - **Week 6:** Polish the application and prepare the final presentation
 
 Future features should preserve the Week 1 evidence, uncertainty, privacy, and
 responsible-AI boundaries.
+
+## Week 2 — HomeLens Property Knowledge Assistant
+
+### Problem statement
+
+Home-buying facts are scattered across inspection reports, seller disclosures,
+HOA rules, listing packets, and tax assessments. This assistant searches uploaded
+PDFs conversationally while tying each answer to document evidence.
+
+### Architecture and RAG workflow
+
+```mermaid
+flowchart LR
+    A["Property PDFs"] --> B["PDF loader"]
+    B --> C["Cleaning"]
+    C --> D["Recursive chunking"]
+    D --> E["OpenAI embeddings"]
+    E --> F[("Pinecone")]
+    Q["User question"] --> G["Dense retriever"]
+    F --> G
+    G --> H{"Enough evidence?"}
+    H -->|Yes| I["Generate grounded answer"]
+    H -->|No| J["Safe refusal"]
+    I --> K["Answer and citations"]
+    J --> K
+```
+
+Each non-empty PDF page becomes a LangChain `Document` with `source`, one-based
+`page`, and inferred `document_type` metadata. Token-aware recursive chunking keeps
+pages separate, and every chunk receives a deterministic `chunk_id`. OpenAI
+embeddings are stored in a property-specific Pinecone namespace.
+
+LangGraph makes the runtime path visible and easy to demonstrate:
+
+```text
+START → plan_retrieval → retrieve_documents → evaluate_retrieval
+      → sufficient: generate_answer → END
+      → insufficient: generate_refusal → END
+```
+
+`plan_retrieval` uses Pydantic structured output to turn the user's intent into
+one or more focused semantic-search queries. It preserves the property reference
+and decomposes multi-part questions without relying on hardcoded topic keywords.
+The original user question is always retained as a fallback query.
+
+Only sufficiently similar evidence reaches answer generation. The external
+generation prompt forbids general knowledge and returns supporting evidence labels
+through a second Pydantic model. HomeLens constructs citations from the matching
+retrieved metadata—not model-generated filenames. Low confidence or missing valid
+evidence produces the required safe refusal.
+
+### Technologies used
+
+- LangChain prompts, OpenAI models, recursive splitter, and Pinecone integration
+- LangGraph for explicit retrieval/evidence/generation routing
+- Pinecone serverless as the vector database
+- `pypdf` for extraction and `tiktoken` for token-aware chunking
+- Streamlit for uploads, ingestion status, chat, citations, and evidence display
+
+### Pinecone and local setup
+
+Create a dense serverless Pinecone index named `homelens-property-documents` using
+the `cosine` metric and `1536` dimensions for `text-embedding-3-small`. Add these
+values to the local `.env` file:
+
+```text
+OPENAI_API_KEY=your_openai_key
+LLM_MODEL=gpt-4.1-mini
+EMBEDDING_MODEL=text-embedding-3-small
+PINECONE_API_KEY=your_pinecone_key
+PINECONE_INDEX_NAME=homelens-property-documents
+PINECONE_INDEX_DIMENSION=1536
+```
+
+Never commit `.env`. Then run:
+
+```bash
+uv sync --locked
+uv run --locked streamlit run app.py
+```
+
+Choose **Property Knowledge Assistant** in the sidebar, enter a property reference,
+upload one or more PDFs, select **Ingest Documents**, and ask a question. On Replit,
+put the same values in **Tools → Secrets** and keep the existing Streamlit Run
+command. Pinecone means no local vector-database disk is needed.
+
+### Example questions
+
+- How old is the roof?
+- Were any electrical issues identified?
+- What repairs were recommended?
+- What are the HOA restrictions?
+- Is there evidence of water damage?
+- What information is available about property taxes?
+
+### Evaluation approach
+
+`evaluation/questions.json` contains 15 direct, multi-document, ambiguous, and
+unanswerable questions. After ingesting a representative document set, run:
+
+```bash
+uv run python -m evaluation.evaluator --namespace YOUR_NAMESPACE
+```
+
+The ignored `evaluation/results.json` report records the answer, retrieved
+documents, citations, refusal correctness, retrieval result, and latency. Summary
+metrics include citation rate, refusal accuracy, retrieval success rate, and
+average latency. This deliberately avoids an opaque LLM-as-a-judge in Week 2.
+
+### Responsible AI, limitations, and future improvements
+
+- Answers are informational and do not replace an inspector, attorney, appraiser,
+  lender, or real-estate professional.
+- Uploaded text is sent to the configured embedding/model provider and stored in
+  Pinecone. Upload only documents the user is authorized to process.
+- Text PDFs are supported; scanned/image-only PDFs require future OCR.
+- Similarity thresholds are heuristic and need tuning with representative data.
+- Reranking, hybrid search, semantic chunking, OCR, and UI deletion controls are
+  intentionally deferred.

@@ -1,0 +1,17 @@
+[
+  {"id": 1, "category": "direct", "question": "How old is the roof?", "expected_source": "inspection"},
+  {"id": 2, "category": "direct", "question": "Were any electrical issues identified?", "expected_source": "inspection"},
+  {"id": 3, "category": "direct", "question": "What repairs were recommended?", "expected_source": "inspection"},
+  {"id": 4, "category": "direct", "question": "What is the annual property tax amount?", "expected_source": "tax"},
+  {"id": 5, "category": "direct", "question": "Are there restrictions on exterior paint colors?", "expected_source": "hoa"},
+  {"id": 6, "category": "multi-document", "question": "What major expenses should a buyer prepare for?"},
+  {"id": 7, "category": "multi-document", "question": "Do the inspection and seller disclosure agree about water damage?"},
+  {"id": 8, "category": "multi-document", "question": "Summarize the property's recurring fees and taxes."},
+  {"id": 9, "category": "multi-document", "question": "Which issues should be discussed before making an offer?"},
+  {"id": 10, "category": "ambiguous", "question": "Is the house in good condition?"},
+  {"id": 11, "category": "ambiguous", "question": "Is the HOA reasonable?"},
+  {"id": 12, "category": "ambiguous", "question": "Are there any serious concerns?"},
+  {"id": 13, "category": "unanswerable", "question": "Did the previous owner ever have termites?", "expected_behavior": "refusal"},
+  {"id": 14, "category": "unanswerable", "question": "What will this home be worth in ten years?", "expected_behavior": "refusal"},
+  {"id": 15, "category": "unanswerable", "question": "What are the current neighbors like?", "expected_behavior": "refusal"}
+]

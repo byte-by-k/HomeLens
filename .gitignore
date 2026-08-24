@@ -5,3 +5,6 @@ __pycache__/
 *.py[cod]
 .DS_Store
 .streamlit/secrets.toml
+evaluation/results.json
+# Keep downloaded property records local; SOURCES.md documents reproducible URLs.
+research_documents/**/*.pdf

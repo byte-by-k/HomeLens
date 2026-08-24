@@ -12,6 +12,7 @@ from home_analysis_chain import analyze_property
 from mortgage_calculator import MortgageEstimate, calculate_mortgage
 from models import HomeAnalysis
 from property_lookup import PropertyLookupError, lookup_property
+from ui.knowledge_assistant import render_property_knowledge_assistant
 from validation import validate_inputs
 
 load_dotenv()
@@ -172,6 +173,14 @@ def display_mortgage_estimate(estimate: MortgageEstimate) -> None:
 
 def main() -> None:
     """Render the form, validate it, and run analysis on demand."""
+    page = st.sidebar.radio(
+        "HomeLens",
+        ["Property Fit & Mortgage", "Property Knowledge Assistant"],
+    )
+    if page == "Property Knowledge Assistant":
+        render_property_knowledge_assistant()
+        return
+
     financing_defaults = {
         "down_payment_percent": 20.0,
         "annual_interest_rate": 6.5,

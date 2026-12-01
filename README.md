@@ -6,6 +6,20 @@ Home Lens is a Streamlit project that looks up one US property by
 address and compares it with a buyer's stated preferences. It returns a structured,
 explainable recommendation rather than a free-form chatbot answer.
 
+## Why HomeLens when property search platforms already exist?
+
+I wanted to move beyond listing filters and explore how a buyer can evaluate a property against specific needs, costs and available evidence.
+
+| Alternative | Where it fits | What HomeLens explores |
+| --- | --- | --- |
+| Zillow / Redfin | Searching listings, comparing properties and market information | Evaluating one property against an explicit buyer profile and explaining trade-offs. |
+| Mortgage calculators | Straightforward affordability and monthly payment calculations | Combining deterministic cost estimates with preferences, risks and missing information. |
+| General-purpose AI chat | Flexible questions and discussion | Structured fit recommendations, editable property facts, document citations and confidence-gated Q&A. |
+
+**When I'd use it:** as a personal decision-support experiment after finding a candidate property. I'd still use listing platforms for discovery and professionals for inspection, legal and financial advice. The score is not an appraisal, property facts need verification, and missing evidence should remain explicit. HomeLens uses RentCast rather than scraping listing sites.
+
+---
+
 ## Problem statement
 
 Property listings expose facts but do not explain how those facts relate to a
